@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>PicMind</title>
+<meta name="description" content="Flashcards de imagem com pinos ocultos">
+<meta name="theme-color" content="#0a0a0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PicMind">
+<link rel="manifest" id="pwaManifest"/>
+<link rel="apple-touch-icon" id="appleTouchIcon"/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root {
+  --bg: #0a0a0f;
+  --surface: #111118;
+  --surface2: #1a1a26;
+  --border: #2a2a3d;
+  --teal: #4ecdc4;
+  --teal2: #8be9e2;
+  --gold: #e8b84b;
+  --rose: #ff6b8a;
+  --green: #3ecf8e;
+  --purple: #a78bfa;
+  --blue: #5b9dfa;
+  --text: #f0eff8;
+  --muted: #6e6e96;
+  --radius: 20px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; width: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Outfit', sans-serif; font-size: 16px; -webkit-tap-highlight-color: transparent; }
+body::before { content: ''; position: fixed; inset: 0; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"); pointer-events: none; z-index: 0; opacity: .6; }
+body::after { content: ''; position: fixed; top: -30vh; left: 50%; transform: translateX(-50%); width: 60vw; height: 40vh; background: radial-gradient(ellipse, rgba(78,205,196,.12) 0%, transparent 70%); pointer-events: none; z-index: 0; }
+
+button { font-family: inherit; }
+input, textarea { font-family: inherit; }
+
+/* ── DESKTOP LAYOUT ── */
+@media (min-width: 768px) {
+  html, body { overflow: hidden; background: #07070e; }
+  body { display: grid; grid-template-columns: 260px 1fr; grid-template-rows: 100vh; }
+
+  #dt-sidebar {
+    display: flex; flex-direction: column;
+    background: var(--surface); border-right: 1px solid var(--border);
+    padding: 32px 20px 24px; overflow-y: auto; z-index: 5;
+    grid-column: 1; grid-row: 1;
+  }
+  #dt-sidebar .dt-logo { font-family: 'Playfair Display', serif; font-size: 1.5rem; font-weight: 900; background: linear-gradient(135deg, var(--teal), var(--teal2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 4px; }
+  #dt-sidebar .dt-sub  { font-size: .72rem; color: var(--muted); margin-bottom: 28px; }
+  #dt-sidebar .dt-nav  { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .dt-nav-btn {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 14px; border-radius: 12px;
+    border: 1px solid transparent; background: transparent;
+    color: var(--muted); font-size: .88rem; font-weight: 600; cursor: pointer;
+    transition: all .2s; text-align: left; width: 100%;
+  }
+  .dt-nav-btn:hover  { background: var(--surface2); color: var(--text); }
+  .dt-nav-btn.active { background: rgba(78,205,196,.1); border-color: rgba(78,205,196,.3); color: var(--teal); }
+  .dt-nav-btn .dt-icon { font-size: 1.1rem; }
+  .dt-sidebar-footer { margin-top: auto; padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .dt-sidebar-footer button { width: 100%; }
+
+  #dt-content { grid-column: 2; grid-row: 1; position: relative; overflow: hidden; background: var(--bg); }
+
+  .screen { position: absolute !important; inset: 0 !important; left: 0 !important; width: 100% !important; transform: none !important; }
+
+  .home-header { padding: 28px 32px 16px; }
+  .topbar { padding: 24px 32px 16px; }
+  .home-body, .folder-body { padding: 4px 32px; }
+  #folder-grid, #deck-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding-top: 4px; }
+  .folder-card, .deck-card { margin-bottom: 0; }
+
+  .editor-stage-wrap, .study-stage-wrap { max-width: 720px; margin: 0 auto; }
+
+  .fab-wrap { right: 32px !important; }
+}
+
+#dt-sidebar { display: none; }
+#dt-content { display: contents; }
+
+.screen { position: fixed; inset: 0; display: none; flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; z-index: 1; }
+.screen.active { display: flex; }
+
+/* ══════ HOME ══════ */
+.home-header { padding: 56px 24px 20px; background: linear-gradient(180deg, var(--surface) 0%, transparent 100%); position: sticky; top: 0; z-index: 10; }
+.logo-wrap { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+.logo-main { font-family: 'Playfair Display', serif; font-size: 1.7rem; font-weight: 900; background: linear-gradient(135deg, var(--teal), var(--teal2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -.02em; }
+.logo-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); margin-bottom: 4px; }
+.home-sub { font-size: .78rem; color: var(--muted); font-weight: 400; letter-spacing: .03em; }
+.home-body { padding: 4px 20px 110px; }
+.section-label { font-size: .7rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 18px 0 12px; }
+
+.empty-state { text-align: center; padding: 60px 28px 20px; animation: fadeIn .4s ease; }
+.empty-state .es-icon { font-size: 3.2rem; margin-bottom: 16px; display: block; }
+.empty-state .es-title { font-family: 'Playfair Display', serif; font-size: 1.25rem; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.empty-state .es-sub { font-size: .85rem; color: var(--muted); line-height: 1.6; }
+
+/* Cards */
+.folder-card, .deck-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 18px 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 16px;
+  cursor: pointer; transition: all .22s; position: relative; overflow: hidden;
+  animation: slideIn .35s ease both;
+}
+.folder-card::before, .deck-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: linear-gradient(180deg, var(--teal), var(--teal2)); border-radius: 3px 0 0 3px;
+  opacity: 0; transition: opacity .22s;
+}
+.deck-card::before { background: linear-gradient(180deg, var(--gold), #d4a030); }
+.folder-card:active, .deck-card:active { transform: scale(.98); }
+.folder-card:active::before, .deck-card:active::before { opacity: 1; }
+.folder-card { border-color: rgba(78,205,196,.25); }
+.card-icon { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0; }
+.folder-card .card-icon { background: rgba(78,205,196,.12); }
+.deck-card .card-icon { background: rgba(232,184,75,.12); }
+.card-info { flex: 1; min-width: 0; }
+.card-title { font-family: 'Playfair Display', serif; font-size: 1rem; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 1px; }
+.card-meta { font-size: .76rem; color: var(--muted); margin-top: 2px; }
+.card-menu-btn { background: transparent; border: none; color: var(--muted); font-size: 1.2rem; padding: 6px 10px; cursor: pointer; border-radius: 8px; flex-shrink: 0; }
+.card-menu-btn:active { background: var(--surface2); }
+
+.deck-thumb { width: 48px; height: 48px; border-radius: 14px; object-fit: cover; flex-shrink: 0; background: var(--surface2); }
+
+@keyframes slideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeIn  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes popIn   { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: scale(1); } }
+
+/* ── HOLD-TO-DELETE BUTTON ── */
+.btn-delete {
+  width: 38px; height: 38px; border-radius: 11px;
+  background: var(--surface2); border: 1.5px solid var(--border);
+  color: var(--muted); cursor: pointer; font-size: .9rem;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden; transition: border-color .2s, color .2s;
+  flex-shrink: 0; user-select: none; -webkit-user-select: none; touch-action: none;
+}
+.btn-delete .del-ring {
+  position: absolute; inset: 0; border-radius: 11px;
+  background: conic-gradient(var(--rose) 0%, transparent 0%);
+  opacity: 0; transition: opacity .15s;
+}
+.btn-delete.holding { border-color: var(--rose); color: var(--rose); }
+.btn-delete.holding .del-ring { opacity: 1; }
+.btn-delete .del-icon { position: relative; z-index: 1; pointer-events: none; }
+.hold-hint { font-size: .68rem; color: var(--muted); text-align: center; margin-top: 4px; }
+
+/* FAB */
+.fab-wrap { position: fixed; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); right: calc(20px + env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 10px; z-index: 100; align-items: flex-end; }
+.fab { width: 56px; height: 56px; border-radius: 18px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; box-shadow: 0 8px 32px rgba(0,0,0,.4); transition: transform .18s; }
+.fab:active { transform: scale(.93); }
+.fab-deck   { background: linear-gradient(135deg, var(--gold), #d4a030); }
+.fab-folder { background: linear-gradient(135deg, var(--teal), #2ba89e); }
+.fab-label { font-size: .6rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-top: 2px; text-align: center; }
+.fab-label.lbl-deck   { color: var(--gold); }
+.fab-label.lbl-folder { color: var(--teal); }
+
+/* Topbar comum (voltar + título) */
+.topbar { display: flex; align-items: center; gap: 12px; padding: 52px 20px 16px; position: sticky; top: 0; background: var(--surface); border-bottom: 1px solid var(--border); z-index: 10; }
+.btn-back { background: var(--surface2); border: 1px solid var(--border); color: var(--text); width: 40px; height: 40px; border-radius: 12px; font-size: 1.1rem; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all .2s; }
+.btn-back:active { transform: scale(.93); border-color: var(--teal); }
+.topbar-title { font-family: 'Playfair Display', serif; font-size: 1.15rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.topbar-action { background: var(--surface2); border: 1px solid var(--border); color: var(--teal); padding: 8px 14px; border-radius: 12px; font-size: .82rem; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+.topbar-action:active { transform: scale(.95); }
+
+/* Botões genéricos */
+.btn-primary { background: linear-gradient(135deg, var(--teal), #2ba89e); color: #06201d; border: none; padding: 13px 20px; border-radius: 14px; font-size: .9rem; font-weight: 700; cursor: pointer; transition: transform .15s; }
+.btn-primary:active { transform: scale(.97); }
+.btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); padding: 13px 20px; border-radius: 14px; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.btn-secondary:active { transform: scale(.97); }
+.btn-danger { background: rgba(255,107,138,.12); color: var(--rose); border: 1px solid rgba(255,107,138,.3); padding: 13px 20px; border-radius: 14px; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.btn-block { width: 100%; }
+.btn-row { display: flex; gap: 10px; }
+.btn-row > * { flex: 1; }
+
+/* Inputs */
+.field-label { font-size: .76rem; font-weight: 600; color: var(--muted); margin-bottom: 8px; letter-spacing: .04em; text-transform: uppercase; }
+.field-input { width: 100%; background: var(--surface2); border: 1.5px solid var(--border); border-radius: 12px; padding: 13px 14px; color: var(--text); font-size: .95rem; outline: none; transition: border-color .15s; }
+.field-input:focus { border-color: var(--teal); }
+
+/* ══════ MODAIS ══════ */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(4px); z-index: 200; display: flex; align-items: flex-end; justify-content: center; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.modal-backdrop.open { opacity: 1; pointer-events: all; }
+.modal-sheet { background: var(--surface); border-radius: 24px 24px 0 0; padding: 24px 20px calc(24px + env(safe-area-inset-bottom, 0px)); width: 100%; max-width: 480px; transform: translateY(100%); transition: transform .3s cubic-bezier(.32,.72,0,1); max-height: 88vh; overflow-y: auto; }
+.modal-backdrop.open .modal-sheet { transform: translateY(0); }
+.modal-title { font-family: 'Playfair Display', serif; font-size: 1.15rem; font-weight: 700; margin-bottom: 18px; }
+.modal-grabber { width: 36px; height: 4px; border-radius: 4px; background: var(--border); margin: 0 auto 16px; }
+@media (min-width: 768px) {
+  .modal-backdrop { align-items: center; }
+  .modal-sheet { border-radius: 22px; transform: translateY(16px) scale(.97); }
+  .modal-backdrop.open .modal-sheet { transform: translateY(0) scale(1); }
+}
+
+/* Color picker (categorias de pino) */
+.color-row { display: flex; gap: 10px; margin: 4px 0 18px; flex-wrap: wrap; }
+.color-dot { width: 38px; height: 38px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; transition: all .15s; position: relative; }
+.color-dot.selected { border-color: var(--text); transform: scale(1.1); }
+.color-dot.selected::after { content: '✓'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: .9rem; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+
+/* Toast */
+.toast { position: fixed; bottom: calc(100px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%) translateY(20px); background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 12px 20px; border-radius: 14px; font-size: .85rem; font-weight: 600; z-index: 500; opacity: 0; transition: all .25s; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.4); white-space: nowrap; max-width: 90vw; text-overflow: ellipsis; overflow: hidden; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* PWA install banner */
+.pwa-banner { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom,0px)); background: var(--surface); border: 1px solid var(--teal); border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; gap: 12px; z-index: 999; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.pwa-banner button { flex-shrink: 0; }
+</style>
+</head>
+<body>
+<div id="dt-sidebar">
+  <div class="dt-logo">PicMind</div>
+  <div class="dt-sub">Flashcards de imagem</div>
+  <div class="dt-nav">
+    <button class="dt-nav-btn active" id="nav-home" onclick="goHome()"><span class="dt-icon">🏠</span>Início</button>
+    <button class="dt-nav-btn" id="nav-backup" onclick="openBackupModal()"><span class="dt-icon">💾</span>Backup</button>
+  </div>
+  <div class="dt-sidebar-footer">
+    <button class="btn-primary btn-block" onclick="openNewDeckModal(null)">+ Novo diagrama</button>
+    <button class="btn-secondary btn-block" onclick="openNewFolderModal()">+ Nova pasta</button>
+  </div>
+</div>
+<div id="dt-content">
+
+<!-- ══════ HOME ══════ -->
+<div class="screen active" id="s-home">
+  <div class="home-header">
+    <div class="logo-wrap"><span class="logo-main">PicMind</span><span class="logo-dot"></span></div>
+    <div class="home-sub">Estude imagens com pinos ocultos</div>
+  </div>
+  <div class="home-body">
+    <div class="section-label" id="label-folders">Pastas</div>
+    <div id="folder-grid"></div>
+    <div class="section-label" id="label-root-decks">Diagramas sem pasta</div>
+    <div id="deck-grid"></div>
+    <div id="home-empty" style="display:none"></div>
+  </div>
+</div>
+
+<!-- ══════ FOLDER ══════ -->
+<div class="screen" id="s-folder">
+  <div class="topbar">
+    <button class="btn-back" onclick="goHome()">←</button>
+    <div class="topbar-title" id="folder-title">Pasta</div>
+    <button class="topbar-action" onclick="openFolderMenu()">⋯</button>
+  </div>
+  <div class="folder-body" style="padding:4px 20px 100px;">
+    <div id="folder-deck-grid"></div>
+    <div id="folder-empty" style="display:none"></div>
+  </div>
+</div>
+
+<!-- ══════ EDITOR ══════ -->
+<div class="screen" id="s-editor">
+  <div class="topbar">
+    <button class="btn-back" onclick="exitEditor()">←</button>
+    <div class="topbar-title" id="editor-title">Diagrama</div>
+    <button class="topbar-action" onclick="saveDeckMeta()">Salvar</button>
+  </div>
+  <div class="editor-stage-wrap" style="padding:0 16px 140px;">
+    <div id="editor-img-tabs" style="display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;"></div>
+    <div id="editor-empty-imgs" class="empty-state" style="display:none;padding:50px 20px 20px;">
+      <span class="es-icon">🖼️</span>
+      <div class="es-title">Nenhuma imagem ainda</div>
+      <div class="es-sub" style="margin-bottom:18px;">Adicione uma foto ou diagrama pra começar a marcar os pontos.</div>
+      <button class="btn-primary" onclick="triggerImageUpload()">+ Adicionar imagem</button>
+    </div>
+    <div id="editor-canvas-wrap" style="display:none;">
+      <div class="editor-toolbar" style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+        <button class="btn-secondary" id="btn-add-pin-mode" onclick="toggleAddPinMode()" style="font-size:.8rem;padding:9px 14px;">📍 Adicionar pino</button>
+        <button class="btn-secondary" onclick="triggerImageUpload()" style="font-size:.8rem;padding:9px 14px;">+ Imagem</button>
+        <button class="btn-delete" id="btn-remove-image" style="width:38px;height:38px;border-radius:11px;font-size:.85rem;" title="Segure para remover imagem"><div class="del-ring"></div><span class="del-icon">🗑</span></button>
+        <div style="display:flex;align-items:center;gap:8px;margin-left:auto;flex:1;min-width:160px;">
+          <span style="font-size:.78rem;color:var(--muted);">🔍</span>
+          <input type="range" id="zoom-slider" min="100" max="300" value="100" style="flex:1;" oninput="setZoom(this.value)">
+          <span style="font-size:.78rem;color:var(--muted);width:38px;" id="zoom-label">100%</span>
+        </div>
+      </div>
+      <div id="editor-hint" style="font-size:.78rem;color:var(--teal);margin-bottom:10px;display:none;">Toque na imagem para colocar o próximo pino.</div>
+      <div class="editor-scroll" id="editor-scroll" style="overflow:auto;border-radius:16px;border:1px solid var(--border);background:var(--surface);max-height:60vh;touch-action:pan-x pan-y;">
+        <div class="editor-imgwrap" id="editor-imgwrap" style="position:relative;display:inline-block;">
+          <img id="editor-img" style="display:block;max-width:none;user-select:none;-webkit-user-drag:none;">
+          <div id="editor-pins-layer" style="position:absolute;inset:0;"></div>
+        </div>
+      </div>
+      <div class="section-label" style="padding-top:20px;">Pinos marcados (<span id="pin-count">0</span>)</div>
+      <div id="editor-pin-list"></div>
+    </div>
+  </div>
+  <input type="file" id="img-upload-input" accept="image/*" style="display:none;" onchange="handleImageUpload(event)">
+</div>
+
+<!-- ══════ STUDY ══════ -->
+<div class="screen" id="s-study">
+  <div class="topbar">
+    <button class="btn-back" onclick="exitStudy()">←</button>
+    <div class="topbar-title" id="study-title">Estudando</div>
+    <button class="topbar-action" onclick="toggleShuffle()" id="btn-shuffle">🔀</button>
+  </div>
+  <div style="padding:0 16px;">
+    <div class="tab-row" style="display:flex;gap:8px;margin:4px 0 14px;">
+      <button class="tab-btn study-mode-btn active" data-mode="seq" onclick="setStudyMode('seq')" style="flex:1;padding:9px 0;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:.78rem;font-weight:600;cursor:pointer;">Um por vez</button>
+      <button class="tab-btn study-mode-btn" data-mode="map" onclick="setStudyMode('map')" style="flex:1;padding:9px 0;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:.78rem;font-weight:600;cursor:pointer;">Mapa completo</button>
+      <button class="tab-btn study-mode-btn" data-mode="tap" onclick="setStudyMode('tap')" style="flex:1;padding:9px 0;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:.78rem;font-weight:600;cursor:pointer;">Toque p/ revelar</button>
+    </div>
+  </div>
+  <div class="study-stage-wrap" style="padding:0 16px 160px;">
+    <div id="study-progress" style="font-size:.78rem;color:var(--muted);margin-bottom:8px;"></div>
+    <div class="study-scroll" id="study-scroll" style="overflow:auto;border-radius:16px;border:1px solid var(--border);background:var(--surface);max-height:56vh;">
+      <div class="study-imgwrap" id="study-imgwrap" style="position:relative;display:inline-block;">
+        <img id="study-img" style="display:block;max-width:none;user-select:none;">
+        <div id="study-pins-layer" style="position:absolute;inset:0;"></div>
+      </div>
+    </div>
+    <div id="study-reveal-box" style="margin-top:16px;display:none;background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:16px;text-align:center;">
+      <div style="font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px;">Resposta</div>
+      <div id="study-reveal-label" style="font-size:1.15rem;font-weight:700;"></div>
+    </div>
+    <div id="study-controls-seq" style="display:flex;flex-direction:column;gap:10px;margin-top:16px;">
+      <button class="btn-primary btn-block" id="btn-flip-seq" onclick="revealSeq()">Revelar</button>
+      <div class="btn-row" id="judge-row-seq" style="display:none;">
+        <button class="btn-danger" onclick="judgeSeq(false)">😕 Não lembrei</button>
+        <button class="btn-primary" onclick="judgeSeq(true)">✅ Lembrei</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn-secondary" onclick="prevSeq()">← Anterior</button>
+        <button class="btn-secondary" onclick="nextSeqManual()">Próximo →</button>
+      </div>
+    </div>
+    <div id="study-controls-map" style="display:none;flex-direction:column;gap:10px;margin-top:16px;">
+      <button class="btn-primary btn-block" id="btn-reveal-map" onclick="revealMap()">Ver gabarito</button>
+      <div class="btn-row" id="study-img-nav-map" style="display:none;">
+        <button class="btn-secondary" onclick="navStudyImage(-1)">← Imagem anterior</button>
+        <button class="btn-secondary" onclick="navStudyImage(1)">Próxima imagem →</button>
+      </div>
+    </div>
+    <div id="study-controls-tap" style="display:none;flex-direction:column;gap:10px;margin-top:16px;">
+      <div style="font-size:.78rem;color:var(--muted);text-align:center;">Toque em cada pino pra revelar o nome.</div>
+      <div class="btn-row" id="study-img-nav-tap" style="display:none;">
+        <button class="btn-secondary" onclick="navStudyImage(-1)">← Imagem anterior</button>
+        <button class="btn-secondary" onclick="navStudyImage(1)">Próxima imagem →</button>
+      </div>
+    </div>
+    <div id="study-done" style="display:none;text-align:center;padding:30px 10px;">
+      <div style="font-size:3rem;margin-bottom:12px;animation:popIn .5s cubic-bezier(.175,.885,.32,1.275) both;">🎓</div>
+      <div style="font-family:'Playfair Display',serif;font-weight:700;font-size:1.4rem;margin-bottom:6px;background:linear-gradient(135deg,var(--teal),var(--teal2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Sessão concluída!</div>
+      <div style="font-size:.84rem;color:var(--muted);margin-bottom:24px;" id="study-done-sub"></div>
+      <div class="section-label" style="text-align:left;">Pontos mais difíceis</div>
+      <div id="weak-points-list" style="text-align:left;"></div>
+      <button class="btn-primary btn-block" style="margin-top:18px;" onclick="exitStudy()">Voltar</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- #dt-content -->
+
+<div class="toast" id="toast"></div>
+
+<!-- ══════ MODAL: nova pasta ══════ -->
+<div class="modal-backdrop" id="modal-folder">
+  <div class="modal-sheet">
+    <div class="modal-grabber"></div>
+    <div class="modal-title">Nova pasta</div>
+    <div class="field-label">Nome</div>
+    <input class="field-input" id="input-folder-name" placeholder="Ex: Anatomia" style="margin-bottom:20px;">
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="closeModal('modal-folder')">Cancelar</button>
+      <button class="btn-primary" onclick="confirmNewFolder()">Criar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAL: novo diagrama ══════ -->
+<div class="modal-backdrop" id="modal-deck">
+  <div class="modal-sheet">
+    <div class="modal-grabber"></div>
+    <div class="modal-title">Novo diagrama</div>
+    <div class="field-label">Título</div>
+    <input class="field-input" id="input-deck-title" placeholder="Ex: Fêmur — visão anterior" style="margin-bottom:20px;">
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="closeModal('modal-deck')">Cancelar</button>
+      <button class="btn-primary" onclick="confirmNewDeck()">Criar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAL: editar pino ══════ -->
+<div class="modal-backdrop" id="modal-pin">
+  <div class="modal-sheet">
+    <div class="modal-grabber"></div>
+    <div class="modal-title" id="pin-modal-title">Editar pino</div>
+    <div class="field-label">Nome</div>
+    <input class="field-input" id="input-pin-label" placeholder="Ex: Côndilo medial" style="margin-bottom:18px;">
+    <div class="field-label">Categoria</div>
+    <div class="color-row" id="pin-color-row"></div>
+    <div class="btn-row" style="align-items:center;">
+      <button class="btn-delete" id="btn-delete-pin" style="width:48px;height:48px;border-radius:14px;font-size:1.05rem;flex:0 0 48px;"><div class="del-ring"></div><span class="del-icon">🗑️</span></button>
+      <button class="btn-primary" onclick="savePinEdit()" style="flex:1;">Salvar</button>
+    </div>
+    <div class="hold-hint">Segure o ícone pra excluir o pino</div>
+  </div>
+</div>
+
+<!-- ══════ MODAL: backup ══════ -->
+<div class="modal-backdrop" id="modal-backup">
+  <div class="modal-sheet">
+    <div class="modal-grabber"></div>
+    <div class="modal-title">Backup</div>
+    <div style="font-size:.85rem;color:var(--muted);line-height:1.6;margin-bottom:18px;">Seus diagramas ficam guardados só neste navegador. Exporte de vez em quando pra não perder nada se limpar os dados do navegador.</div>
+    <button class="btn-primary btn-block" style="margin-bottom:10px;" onclick="exportBackup()">⬇️ Exportar backup (.zip)</button>
+    <button class="btn-secondary btn-block" onclick="document.getElementById('backup-import-input').click()">⬆️ Importar backup</button>
+    <input type="file" id="backup-import-input" accept=".zip" style="display:none;" onchange="handleImportBackup(event)">
+    <div id="last-export-info" style="font-size:.75rem;color:var(--muted);text-align:center;margin-top:14px;"></div>
+    <button class="btn-secondary btn-block" style="margin-top:18px;" onclick="closeModal('modal-backup')">Fechar</button>
+  </div>
+</div>
+
+<!-- ══════ MODAL: menu pasta/diagrama (ações) ══════ -->
+<div class="modal-backdrop" id="modal-menu">
+  <div class="modal-sheet">
+    <div class="modal-grabber"></div>
+    <div class="modal-title" id="menu-modal-title">Opções</div>
+    <div id="menu-modal-body" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
+</div>
+
+<!-- ══════ MODAL: confirmação genérica ══════ -->
+<div class="modal-backdrop" id="modal-confirm">
+  <div class="modal-sheet">
+    <div class="modal-grabber"></div>
+    <div class="modal-title" id="confirm-title">Confirmar</div>
+    <div style="font-size:.85rem;color:var(--muted);margin-bottom:20px;" id="confirm-body"></div>
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="closeModal('modal-confirm')">Cancelar</button>
+      <button class="btn-danger" id="confirm-action-btn">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ MODAL: renomear (genérico) ══════ -->
+<div class="modal-backdrop" id="modal-rename">
+  <div class="modal-sheet">
+    <div class="modal-grabber"></div>
+    <div class="modal-title" id="rename-title">Renomear</div>
+    <input class="field-input" id="input-rename" style="margin-bottom:20px;">
+    <div class="btn-row">
+      <button class="btn-secondary" onclick="closeModal('modal-rename')">Cancelar</button>
+      <button class="btn-primary" id="rename-action-btn">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- modals will be appended below -->
+
+<script>
+/* ═══════════════════════ BANCO DE DADOS (IndexedDB) ═══════════════════════ */
+const DB_NAME = 'picmind-db';
+const DB_VERSION = 1;
+let db;
+
+function dbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('folders')) d.createObjectStore('folders', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('decks'))   d.createObjectStore('decks', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('blobs'))   d.createObjectStore('blobs', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('meta'))    d.createObjectStore('meta', { keyPath: 'id' });
+    };
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e);
+  });
+}
+function tx(storeName, mode) { return db.transaction(storeName, mode).objectStore(storeName); }
+function dbGet(store, key) { return new Promise((res, rej) => { const r = tx(store,'readonly').get(key); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+function dbGetAll(store) { return new Promise((res, rej) => { const r = tx(store,'readonly').getAll(); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+function dbPut(store, val) { return new Promise((res, rej) => { const r = tx(store,'readwrite').put(val); r.onsuccess=()=>res(val); r.onerror=()=>rej(r.error); }); }
+function dbDelete(store, key) { return new Promise((res, rej) => { const r = tx(store,'readwrite').delete(key); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); }); }
+function dbClearAll() {
+  return Promise.all(['folders','decks','blobs','meta'].map(s => new Promise((res,rej)=>{ const r=tx(s,'readwrite').clear(); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); })));
+}
+
+/* ═══════════════════════ ESTADO ═══════════════════════ */
+let folders = [];
+let decks = [];
+let blobUrlCache = {}; // imageId -> objectURL
+
+const PIN_COLORS = [
+  { key: 'teal',   hex: '#4ecdc4' },
+  { key: 'gold',   hex: '#e8b84b' },
+  { key: 'rose',   hex: '#ff6b8a' },
+  { key: 'green',  hex: '#3ecf8e' },
+  { key: 'purple', hex: '#a78bfa' },
+  { key: 'blue',   hex: '#5b9dfa' },
+];
+function colorHex(key) { return (PIN_COLORS.find(c => c.key === key) || PIN_COLORS[0]).hex; }
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+async function initApp() {
+  db = await dbOpen();
+  folders = await dbGetAll('folders');
+  decks = await dbGetAll('decks');
+  renderHome();
+  refreshLastExportInfo();
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById('dt-content').scrollTop = 0;
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-backdrop').forEach(m => {
+  m.addEventListener('click', (e) => { if (e.target === m) closeModal(m.id); });
+});
+
+async function getImageUrl(imageId) {
+  if (blobUrlCache[imageId]) return blobUrlCache[imageId];
+  const rec = await dbGet('blobs', imageId);
+  if (!rec) return '';
+  const url = URL.createObjectURL(rec.blob);
+  blobUrlCache[imageId] = url;
+  return url;
+}
+
+/* ═══════════════════════ HOME ═══════════════════════ */
+function goHome() {
+  showScreen('s-home');
+  setDtNav('nav-home');
+  renderHome();
+}
+
+function deckCountForFolder(folderId) { return decks.filter(d => d.folderId === folderId).length; }
+
+function renderHome() {
+  const fGrid = document.getElementById('folder-grid');
+  const dGrid = document.getElementById('deck-grid');
+  fGrid.innerHTML = '';
+  dGrid.innerHTML = '';
+
+  if (folders.length === 0) {
+    document.getElementById('label-folders').style.display = 'none';
+  } else {
+    document.getElementById('label-folders').style.display = '';
+  }
+
+  folders.forEach((f, i) => {
+    const el = document.createElement('div');
+    el.className = 'folder-card';
+    el.style.animationDelay = (i * .05) + 's';
+    el.onclick = () => openFolder(f.id);
+    el.innerHTML = `
+      <div class="card-icon">📁</div>
+      <div class="card-info">
+        <div class="card-title">${escapeHtml(f.name)}</div>
+        <div class="card-meta">${deckCountForFolder(f.id)} diagrama(s)</div>
+      </div>
+      <button class="card-menu-btn" onclick="event.stopPropagation();openFolderMenuFor('${f.id}')">⋯</button>`;
+    fGrid.appendChild(el);
+  });
+
+  const rootDecks = decks.filter(d => !d.folderId);
+  const rootLabel = document.getElementById('label-root-decks');
+  rootLabel.style.display = rootDecks.length === 0 ? 'none' : '';
+
+  rootDecks.forEach((d, i) => dGrid.appendChild(renderDeckCard(d, folders.length + i)));
+
+  const empty = document.getElementById('home-empty');
+  if (folders.length === 0 && decks.length === 0) {
+    empty.style.display = 'block';
+    empty.innerHTML = `<div class="empty-state"><span class="es-icon">🖼️</span><div class="es-title">Crie seu primeiro diagrama</div><div class="es-sub">Suba uma imagem, marque os pontos e comece a estudar.</div></div>`;
+  } else {
+    empty.style.display = 'none';
+  }
+}
+
+function renderDeckCard(d, staggerIdx) {
+  const el = document.createElement('div');
+  el.className = 'deck-card';
+  if (typeof staggerIdx === 'number') el.style.animationDelay = (staggerIdx * .05) + 's';
+  el.onclick = () => openStudy(d.id);
+  const imgCount = d.images.length;
+  const pinCount = d.images.reduce((s,i)=>s+i.pins.length,0);
+  const thumbId = imgCount ? d.images[0].id : null;
+  el.innerHTML = `
+    <div class="card-icon" style="${thumbId?'padding:0;':''}" id="thumb-${d.id}">🖼️</div>
+    <div class="card-info">
+      <div class="card-title">${escapeHtml(d.title)}</div>
+      <div class="card-meta">${imgCount} imagem(ns) · ${pinCount} pino(s)</div>
+    </div>
+    <button class="card-menu-btn" onclick="event.stopPropagation();openDeckMenuFor('${d.id}')">⋯</button>`;
+  if (thumbId) {
+    getImageUrl(thumbId).then(url => {
+      const box = document.getElementById(`thumb-${d.id}`);
+      if (box) box.outerHTML = `<img class="deck-thumb" id="thumb-${d.id}" src="${url}">`;
+    });
+  }
+  return el;
+}
+
+function escapeHtml(s) { const d=document.createElement('div'); d.textContent = s||''; return d.innerHTML; }
+
+/* ═══════════════════════ PASTAS ═══════════════════════ */
+function openNewFolderModal() {
+  document.getElementById('input-folder-name').value = '';
+  openModal('modal-folder');
+  setTimeout(()=>document.getElementById('input-folder-name').focus(), 200);
+}
+async function confirmNewFolder() {
+  const name = document.getElementById('input-folder-name').value.trim();
+  if (!name) { toast('Digite um nome pra pasta.'); return; }
+  const f = { id: uid(), name, createdAt: Date.now() };
+  await dbPut('folders', f);
+  folders.push(f);
+  closeModal('modal-folder');
+  renderHome();
+  toast('Pasta criada!');
+}
+
+let currentFolderId = null;
+function openFolder(id) {
+  currentFolderId = id;
+  const f = folders.find(x => x.id === id);
+  document.getElementById('folder-title').textContent = f.name;
+  showScreen('s-folder');
+  renderFolderDecks();
+}
+function renderFolderDecks() {
+  const grid = document.getElementById('folder-deck-grid');
+  grid.innerHTML = '';
+  const list = decks.filter(d => d.folderId === currentFolderId);
+  list.forEach((d, i) => grid.appendChild(renderDeckCard(d, i)));
+  const empty = document.getElementById('folder-empty');
+  if (list.length === 0) {
+    empty.style.display = 'block';
+    empty.innerHTML = `<div class="empty-state"><span class="es-icon">🖼️</span><div class="es-title">Pasta vazia</div><div class="es-sub">Adicione um diagrama nessa pasta.</div></div>`;
+  } else { empty.style.display = 'none'; }
+}
+function openFolderMenu() { openFolderMenuFor(currentFolderId); }
+function openFolderMenuFor(id) {
+  const f = folders.find(x => x.id === id);
+  document.getElementById('menu-modal-title').textContent = f.name;
+  const body = document.getElementById('menu-modal-body');
+  body.innerHTML = '';
+  body.appendChild(menuBtn('✏️ Renomear pasta', () => { closeModal('modal-menu'); openRename('Renomear pasta', f.name, (val)=>renameFolder(f.id,val)); }));
+  body.appendChild(holdDeleteRow('Segure para excluir pasta', () => { closeModal('modal-menu'); deleteFolder(f.id); }));
+  openModal('modal-menu');
+}
+function menuBtn(label, fn, danger) {
+  const b = document.createElement('button');
+  b.className = danger ? 'btn-danger btn-block' : 'btn-secondary btn-block';
+  b.textContent = label;
+  b.onclick = fn;
+  return b;
+}
+function holdDeleteRow(label, onDelete) {
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex;align-items:center;gap:12px;justify-content:center;padding:4px 0;';
+  const btn = document.createElement('button');
+  btn.className = 'btn-delete';
+  btn.style.cssText = 'width:48px;height:48px;border-radius:14px;font-size:1.1rem;';
+  btn.innerHTML = delBtnHtml();
+  const lbl = document.createElement('div');
+  lbl.style.cssText = 'font-size:.82rem;color:var(--muted);';
+  lbl.textContent = label;
+  wrap.appendChild(btn); wrap.appendChild(lbl);
+  attachHoldDelete(btn, onDelete);
+  return wrap;
+}
+async function renameFolder(id, name) {
+  const f = folders.find(x=>x.id===id); f.name = name; await dbPut('folders', f);
+  renderHome(); if (currentFolderId===id) document.getElementById('folder-title').textContent = name;
+  toast('Pasta renomeada.');
+}
+async function deleteFolder(id) {
+  const affected = decks.filter(d=>d.folderId===id);
+  for (const d of affected) { d.folderId = null; await dbPut('decks', d); }
+  folders = folders.filter(f=>f.id!==id);
+  await dbDelete('folders', id);
+  goHome();
+  toast('Pasta excluída.');
+}
+
+/* ═══════════════════════ DIAGRAMAS (decks) ═══════════════════════ */
+let pendingNewDeckFolderId = null;
+function openNewDeckModal(folderId) {
+  pendingNewDeckFolderId = folderId;
+  document.getElementById('input-deck-title').value = '';
+  openModal('modal-deck');
+  setTimeout(()=>document.getElementById('input-deck-title').focus(), 200);
+}
+async function confirmNewDeck() {
+  const title = document.getElementById('input-deck-title').value.trim();
+  if (!title) { toast('Digite um título.'); return; }
+  const d = { id: uid(), folderId: pendingNewDeckFolderId, title, createdAt: Date.now(), shuffle: true, images: [] };
+  await dbPut('decks', d);
+  decks.push(d);
+  closeModal('modal-deck');
+  openEditor(d.id);
+}
+function openDeckMenuFor(id) {
+  const d = decks.find(x => x.id === id);
+  document.getElementById('menu-modal-title').textContent = d.title;
+  const body = document.getElementById('menu-modal-body');
+  body.innerHTML = '';
+  body.appendChild(menuBtn('📖 Estudar', () => { closeModal('modal-menu'); openStudy(d.id); }));
+  body.appendChild(menuBtn('✏️ Editar pinos / imagens', () => { closeModal('modal-menu'); openEditor(d.id); }));
+  body.appendChild(menuBtn('🏷 Renomear', () => { closeModal('modal-menu'); openRename('Renomear diagrama', d.title, (val)=>renameDeck(d.id,val)); }));
+  body.appendChild(holdDeleteRow('Segure para excluir diagrama', () => { closeModal('modal-menu'); deleteDeck(d.id); }));
+  openModal('modal-menu');
+}
+async function renameDeck(id, title) {
+  const d = decks.find(x=>x.id===id); d.title = title; await dbPut('decks', d);
+  renderHome(); if (currentFolderId) renderFolderDecks();
+  toast('Diagrama renomeado.');
+}
+async function deleteDeck(id) {
+  const d = decks.find(x=>x.id===id);
+  for (const img of d.images) { await dbDelete('blobs', img.id); delete blobUrlCache[img.id]; }
+  decks = decks.filter(x=>x.id!==id);
+  await dbDelete('decks', id);
+  goHome(); if (currentFolderId) renderFolderDecks();
+  toast('Diagrama excluído.');
+}
+
+function openRename(title, current, onSave) {
+  document.getElementById('rename-title').textContent = title;
+  document.getElementById('input-rename').value = current;
+  document.getElementById('rename-action-btn').onclick = () => {
+    const val = document.getElementById('input-rename').value.trim();
+    if (!val) { toast('Digite um nome.'); return; }
+    closeModal('modal-rename');
+    onSave(val);
+  };
+  openModal('modal-rename');
+  setTimeout(()=>document.getElementById('input-rename').focus(), 200);
+}
+function confirmAction(title, body, onConfirm) {
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-body').textContent = body;
+  document.getElementById('confirm-action-btn').onclick = onConfirm;
+  openModal('modal-confirm');
+}
+
+/* ═══ HOLD-TO-DELETE ═══ */
+const HOLD_MS = 2200;
+function attachHoldDelete(btn, onDelete) {
+  let timer = null, startTime = null, raf = null;
+  function tick() {
+    const elapsed = Date.now() - startTime;
+    const pct = Math.min(elapsed / HOLD_MS * 100, 100);
+    const ring = btn.querySelector('.del-ring');
+    if (ring) ring.style.background = `conic-gradient(var(--rose) ${pct}%, transparent ${pct}%)`;
+    if (pct < 100) raf = requestAnimationFrame(tick);
+  }
+  function start(e) {
+    e.stopPropagation();
+    startTime = Date.now();
+    btn.classList.add('holding');
+    raf = requestAnimationFrame(tick);
+    timer = setTimeout(() => {
+      cancelAnimationFrame(raf);
+      btn.classList.remove('holding');
+      onDelete();
+    }, HOLD_MS);
+  }
+  function cancel() {
+    clearTimeout(timer);
+    cancelAnimationFrame(raf);
+    btn.classList.remove('holding');
+    const ring = btn.querySelector('.del-ring');
+    if (ring) ring.style.background = '';
+  }
+  btn.addEventListener('pointerdown', start);
+  btn.addEventListener('pointerup', cancel);
+  btn.addEventListener('pointerleave', cancel);
+  btn.addEventListener('pointercancel', cancel);
+}
+function delBtnHtml() { return `<div class="del-ring"></div><span class="del-icon">🗑️</span>`; }
+
+function setDtNav(activeId) {
+  document.querySelectorAll('.dt-nav-btn').forEach(b => b.classList.remove('active'));
+  const el = document.getElementById(activeId);
+  if (el) el.classList.add('active');
+}
+
+/* ═══════════════════════ EDITOR DE IMAGEM / PINOS ═══════════════════════ */
+let editingDeck = null;
+let currentImgIdx = 0;
+let addPinMode = false;
+let editingPinId = null;
+let zoomLevel = 100;
+let dragPin = null;
+
+function openEditor(deckId) {
+  editingDeck = decks.find(d => d.id === deckId);
+  currentImgIdx = editingDeck.images.length ? 0 : -1;
+  addPinMode = false;
+  zoomLevel = 100;
+  document.getElementById('editor-title').textContent = editingDeck.title;
+  showScreen('s-editor');
+  renderEditor();
+}
+function exitEditor() {
+  goHome();
+}
+function saveDeckMeta() {
+  toast('Diagrama salvo.');
+  exitEditor();
+}
+
+function triggerImageUpload() { document.getElementById('img-upload-input').click(); }
+
+async function handleImageUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  e.target.value = '';
+  toast('Processando imagem…');
+  const resized = await resizeImageFile(file, 1600, 0.82);
+  const imageId = uid();
+  await dbPut('blobs', { id: imageId, blob: resized });
+  editingDeck.images.push({ id: imageId, pins: [] });
+  await dbPut('decks', editingDeck);
+  currentImgIdx = editingDeck.images.length - 1;
+  renderEditor();
+  toast('Imagem adicionada!');
+}
+
+function resizeImageFile(file, maxSize, quality) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const reader = new FileReader();
+    reader.onload = () => {
+      img.onload = () => {
+        let { width, height } = img;
+        if (width > maxSize || height > maxSize) {
+          if (width > height) { height = Math.round(height * maxSize / width); width = maxSize; }
+          else { width = Math.round(width * maxSize / height); height = maxSize; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width; canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', quality);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderEditor() {
+  const tabsWrap = document.getElementById('editor-img-tabs');
+  tabsWrap.innerHTML = '';
+  editingDeck.images.forEach((img, i) => {
+    const b = document.createElement('button');
+    b.className = 'btn-secondary';
+    b.style.flexShrink = '0';
+    b.style.fontSize = '.8rem';
+    b.style.padding = '8px 14px';
+    if (i === currentImgIdx) { b.style.borderColor = 'var(--teal)'; b.style.color = 'var(--teal)'; }
+    b.textContent = `Imagem ${i+1}`;
+    b.onclick = () => { currentImgIdx = i; addPinMode = false; renderEditor(); };
+    tabsWrap.appendChild(b);
+  });
+  const addTab = document.createElement('button');
+  addTab.className = 'btn-secondary';
+  addTab.style.flexShrink = '0'; addTab.style.fontSize = '.8rem'; addTab.style.padding = '8px 14px';
+  addTab.textContent = '+';
+  addTab.onclick = triggerImageUpload;
+  tabsWrap.appendChild(addTab);
+
+  if (currentImgIdx === -1 || !editingDeck.images.length) {
+    document.getElementById('editor-empty-imgs').style.display = 'block';
+    document.getElementById('editor-canvas-wrap').style.display = 'none';
+    return;
+  }
+  document.getElementById('editor-empty-imgs').style.display = 'none';
+  document.getElementById('editor-canvas-wrap').style.display = 'block';
+
+  const curImg = editingDeck.images[currentImgIdx];
+  getImageUrl(curImg.id).then(url => {
+    document.getElementById('editor-img').src = url;
+  });
+  setZoom(zoomLevel);
+  renderPinsLayer();
+  renderPinList();
+}
+
+function setZoom(val) {
+  zoomLevel = parseInt(val);
+  document.getElementById('zoom-slider').value = zoomLevel;
+  document.getElementById('zoom-label').textContent = zoomLevel + '%';
+  document.getElementById('editor-imgwrap').style.width = zoomLevel + '%';
+  document.getElementById('editor-img').style.width = '100%';
+}
+
+document.getElementById('editor-scroll').addEventListener('wheel', (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  setZoom(Math.min(300, Math.max(100, zoomLevel - e.deltaY * 0.3)));
+}, { passive: false });
+
+// pinça (pinch) com 2 dedos
+let pinchStartDist = null, pinchStartZoom = 100;
+document.getElementById('editor-scroll').addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) {
+    pinchStartDist = touchDist(e.touches);
+    pinchStartZoom = zoomLevel;
+  }
+}, { passive: true });
+document.getElementById('editor-scroll').addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2 && pinchStartDist) {
+    const d = touchDist(e.touches);
+    const ratio = d / pinchStartDist;
+    setZoom(Math.min(300, Math.max(100, pinchStartZoom * ratio)));
+  }
+}, { passive: true });
+document.getElementById('editor-scroll').addEventListener('touchend', (e) => { if (e.touches.length < 2) pinchStartDist = null; });
+function touchDist(touches) {
+  const dx = touches[0].clientX - touches[1].clientX;
+  const dy = touches[0].clientY - touches[1].clientY;
+  return Math.hypot(dx, dy);
+}
+
+function toggleAddPinMode() {
+  addPinMode = !addPinMode;
+  const btn = document.getElementById('btn-add-pin-mode');
+  const hint = document.getElementById('editor-hint');
+  if (addPinMode) {
+    btn.style.borderColor = 'var(--teal)'; btn.style.color = 'var(--teal)';
+    hint.style.display = 'block';
+  } else {
+    btn.style.borderColor = ''; btn.style.color = '';
+    hint.style.display = 'none';
+  }
+}
+
+function renderPinsLayer() {
+  const layer = document.getElementById('editor-pins-layer');
+  layer.innerHTML = '';
+  const curImg = editingDeck.images[currentImgIdx];
+  curImg.pins.forEach((pin, idx) => {
+    layer.appendChild(makePinEl(pin, idx, true));
+  });
+}
+function makePinEl(pin, idx, editable) {
+  const el = document.createElement('div');
+  el.className = 'pin-dot';
+  el.style.position = 'absolute';
+  el.style.left = pin.x + '%';
+  el.style.top = pin.y + '%';
+  el.style.transform = 'translate(-50%,-50%)';
+  el.style.width = '30px'; el.style.height = '30px';
+  el.style.borderRadius = '50%';
+  el.style.background = colorHex(pin.color);
+  el.style.border = '2px solid rgba(255,255,255,.85)';
+  el.style.display = 'flex'; el.style.alignItems = 'center'; el.style.justifyContent = 'center';
+  el.style.fontSize = '.78rem'; el.style.fontWeight = '700'; el.style.color = '#0a0a0f';
+  el.style.cursor = 'pointer'; el.style.boxShadow = '0 2px 8px rgba(0,0,0,.4)';
+  el.style.touchAction = 'none';
+  el.textContent = idx + 1;
+  if (editable) {
+    let moved = false, startX, startY;
+    el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      dragPin = pin; moved = false;
+      startX = e.clientX; startY = e.clientY;
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (dragPin !== pin) return;
+      if (Math.hypot(e.clientX-startX, e.clientY-startY) > 4) moved = true;
+      if (!moved) return;
+      const wrap = document.getElementById('editor-imgwrap');
+      const rect = wrap.getBoundingClientRect();
+      let x = (e.clientX - rect.left) / rect.width * 100;
+      let y = (e.clientY - rect.top) / rect.height * 100;
+      x = Math.max(0, Math.min(100, x)); y = Math.max(0, Math.min(100, y));
+      pin.x = x; pin.y = y;
+      el.style.left = x + '%'; el.style.top = y + '%';
+    });
+    el.addEventListener('pointerup', (e) => {
+      if (dragPin === pin) {
+        if (moved) { dbPut('decks', editingDeck); }
+        else { openPinEditModal(pin); }
+      }
+      dragPin = null;
+    });
+  }
+  return el;
+}
+
+document.getElementById('editor-imgwrap').addEventListener('click', (e) => {
+  if (!addPinMode) return;
+  if (e.target.closest('.pin-dot')) return;
+  const wrap = document.getElementById('editor-imgwrap');
+  const rect = wrap.getBoundingClientRect();
+  const x = (e.clientX - rect.left) / rect.width * 100;
+  const y = (e.clientY - rect.top) / rect.height * 100;
+  const curImg = editingDeck.images[currentImgIdx];
+  const pin = { id: uid(), x, y, label: '', color: 'teal', stats: { correct: 0, wrong: 0 } };
+  curImg.pins.push(pin);
+  renderPinsLayer();
+  renderPinList();
+  openPinEditModal(pin, true);
+});
+
+attachHoldDelete(document.getElementById('btn-remove-image'), () => removeCurrentImage());
+attachHoldDelete(document.getElementById('btn-delete-pin'), () => deleteCurrentPin());
+
+function renderPinList() {
+  const list = document.getElementById('editor-pin-list');
+  const curImg = editingDeck.images[currentImgIdx];
+  document.getElementById('pin-count').textContent = curImg.pins.length;
+  list.innerHTML = '';
+  curImg.pins.forEach((pin, idx) => {
+    const row = document.createElement('div');
+    row.className = 'deck-card';
+    row.style.marginBottom = '8px';
+    row.style.animationDelay = (idx * .04) + 's';
+    row.onclick = () => openPinEditModal(pin);
+    row.innerHTML = `
+      <div class="card-icon" style="background:${colorHex(pin.color)}22;color:${colorHex(pin.color)};font-weight:800;">${idx+1}</div>
+      <div class="card-info"><div class="card-title">${pin.label ? escapeHtml(pin.label) : '(sem nome)'}</div></div>`;
+    list.appendChild(row);
+  });
+}
+
+async function removeCurrentImage() {
+  const curImg = editingDeck.images[currentImgIdx];
+  if (!curImg) return;
+  await dbDelete('blobs', curImg.id);
+  delete blobUrlCache[curImg.id];
+  editingDeck.images.splice(currentImgIdx, 1);
+  await dbPut('decks', editingDeck);
+  currentImgIdx = editingDeck.images.length ? 0 : -1;
+  renderEditor();
+  toast('Imagem removida.');
+}
+
+function openPinEditModal(pin, isNew) {
+  editingPinId = pin.id;
+  document.getElementById('pin-modal-title').textContent = isNew ? 'Novo pino' : 'Editar pino';
+  document.getElementById('input-pin-label').value = pin.label || '';
+  const row = document.getElementById('pin-color-row');
+  row.innerHTML = '';
+  PIN_COLORS.forEach(c => {
+    const dot = document.createElement('div');
+    dot.className = 'color-dot' + (pin.color === c.key ? ' selected' : '');
+    dot.style.background = c.hex;
+    dot.onclick = () => {
+      pin.color = c.key;
+      row.querySelectorAll('.color-dot').forEach(d=>d.classList.remove('selected'));
+      dot.classList.add('selected');
+    };
+    row.appendChild(dot);
+  });
+  openModal('modal-pin');
+  setTimeout(()=>document.getElementById('input-pin-label').focus(), 200);
+}
+function findCurrentPin() {
+  const curImg = editingDeck.images[currentImgIdx];
+  return curImg.pins.find(p => p.id === editingPinId);
+}
+async function savePinEdit() {
+  const pin = findCurrentPin();
+  if (!pin) return;
+  pin.label = document.getElementById('input-pin-label').value.trim();
+  await dbPut('decks', editingDeck);
+  closeModal('modal-pin');
+  renderPinsLayer();
+  renderPinList();
+}
+async function deleteCurrentPin() {
+  const curImg = editingDeck.images[currentImgIdx];
+  curImg.pins = curImg.pins.filter(p => p.id !== editingPinId);
+  await dbPut('decks', editingDeck);
+  closeModal('modal-pin');
+  renderPinsLayer();
+  renderPinList();
+  toast('Pino excluído.');
+}
+
+/* ═══════════════════════ ESTUDO ═══════════════════════ */
+let studyDeck = null;
+let studyMode = 'seq';
+let studyImgIdx = 0;
+let studySeqOrder = []; // [{imageIdx, pinId}]
+let studySeqPos = 0;
+let studySeqFlipped = false;
+let studySeqJudged = new Set(); // posições (índices de studySeqOrder) já contabilizadas nesta sessão
+let studyRevealedTap = new Set();
+let studyMapRevealed = false;
+let studyTapJudged = new Set(); // ids de pino já contabilizados nesta sessão (sobrevive à troca de imagem)
+
+function openStudy(deckId) {
+  studyDeck = decks.find(d => d.id === deckId);
+  if (!studyDeck.images.length || studyDeck.images.every(i=>!i.pins.length)) {
+    toast('Esse diagrama ainda não tem pinos. Edite ele primeiro.');
+    openEditor(deckId);
+    return;
+  }
+  document.getElementById('study-title').textContent = studyDeck.title;
+  document.getElementById('btn-shuffle').style.opacity = studyDeck.shuffle ? '1' : '.4';
+  studyImgIdx = 0;
+  showScreen('s-study');
+  document.querySelectorAll('.study-mode-btn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.mode==='seq');
+    b.style.background = b.dataset.mode==='seq' ? 'rgba(78,205,196,.1)' : 'var(--surface2)';
+    b.style.borderColor = b.dataset.mode==='seq' ? 'rgba(78,205,196,.4)' : 'var(--border)';
+    b.style.color = b.dataset.mode==='seq' ? 'var(--teal)' : 'var(--muted)';
+  });
+  studyMode = 'seq';
+  document.getElementById('study-done').style.display = 'none';
+  studyTapJudged = new Set();
+  startSeqMode();
+}
+function exitStudy() {
+  goHome();
+}
+async function toggleShuffle() {
+  studyDeck.shuffle = !studyDeck.shuffle;
+  await dbPut('decks', studyDeck);
+  document.getElementById('btn-shuffle').style.opacity = studyDeck.shuffle ? '1' : '.4';
+  toast(studyDeck.shuffle ? 'Ordem embaralhada ativada' : 'Ordem embaralhada desativada');
+  if (studyMode === 'seq') startSeqMode();
+}
+
+function setStudyMode(mode) {
+  studyMode = mode;
+  document.querySelectorAll('.study-mode-btn').forEach(b=>{
+    const active = b.dataset.mode === mode;
+    b.style.background = active ? 'rgba(78,205,196,.1)' : 'var(--surface2)';
+    b.style.borderColor = active ? 'rgba(78,205,196,.4)' : 'var(--border)';
+    b.style.color = active ? 'var(--teal)' : 'var(--muted)';
+  });
+  document.getElementById('study-controls-seq').style.display = mode==='seq' ? 'flex' : 'none';
+  document.getElementById('study-controls-map').style.display = mode==='map' ? 'flex' : 'none';
+  document.getElementById('study-controls-tap').style.display = mode==='tap' ? 'flex' : 'none';
+  document.getElementById('study-done').style.display = 'none';
+  if (mode === 'seq') startSeqMode();
+  else if (mode === 'map') startMapMode();
+  else startTapMode();
+}
+
+function shuffleArr(arr) {
+  const a = arr.slice();
+  for (let i = a.length-1; i>0; i--) { const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+
+/* ----- Modo: um por vez ----- */
+function startSeqMode() {
+  studySeqOrder = [];
+  studyDeck.images.forEach((img, imageIdx) => {
+    img.pins.forEach(pin => studySeqOrder.push({ imageIdx, pinId: pin.id }));
+  });
+  if (studyDeck.shuffle) studySeqOrder = shuffleArr(studySeqOrder);
+  studySeqPos = 0;
+  studySeqFlipped = false;
+  studySeqJudged = new Set();
+  renderSeqCard();
+}
+function currentSeqPin() {
+  const ref = studySeqOrder[studySeqPos];
+  if (!ref) return null;
+  const img = studyDeck.images[ref.imageIdx];
+  return { img, pin: img.pins.find(p=>p.id===ref.pinId), imageIdx: ref.imageIdx };
+}
+async function renderSeqCard() {
+  const ref = currentSeqPin();
+  if (!ref) { showStudyDone(); return; }
+  document.getElementById('study-progress').textContent = `${studySeqPos+1} de ${studySeqOrder.length}`;
+  document.getElementById('study-img').src = await getImageUrl(ref.img.id);
+  const layer = document.getElementById('study-pins-layer');
+  layer.innerHTML = '';
+  ref.img.pins.forEach((p, idx) => {
+    const isCurrent = p.id === ref.pin.id;
+    const el = document.createElement('div');
+    el.style.position='absolute'; el.style.left=p.x+'%'; el.style.top=p.y+'%';
+    el.style.transform='translate(-50%,-50%)'; el.style.width='30px'; el.style.height='30px';
+    el.style.borderRadius='50%'; el.style.display='flex'; el.style.alignItems='center'; el.style.justifyContent='center';
+    el.style.fontSize='.78rem'; el.style.fontWeight='700';
+    if (isCurrent) {
+      el.style.background = colorHex(p.color); el.style.color = '#0a0a0f';
+      el.style.border = '3px solid #fff'; el.style.boxShadow = '0 0 0 6px rgba(78,205,196,.25), 0 2px 8px rgba(0,0,0,.4)';
+      el.style.animation = 'pinPulse 1.4s ease-in-out infinite';
+    } else {
+      el.style.background = 'rgba(255,255,255,.18)'; el.style.color='rgba(255,255,255,.5)';
+      el.style.border = '2px solid rgba(255,255,255,.25)';
+    }
+    el.textContent = idx+1;
+    layer.appendChild(el);
+  });
+  document.getElementById('study-reveal-box').style.display = 'none';
+  document.getElementById('btn-flip-seq').style.display = 'block';
+  document.getElementById('judge-row-seq').style.display = 'none';
+  studySeqFlipped = false;
+}
+function revealSeq() {
+  const ref = currentSeqPin();
+  if (!ref) return;
+  document.getElementById('study-reveal-label').textContent = ref.pin.label || '(sem nome)';
+  document.getElementById('study-reveal-box').style.display = 'block';
+  document.getElementById('btn-flip-seq').style.display = 'none';
+  document.getElementById('judge-row-seq').style.display = 'flex';
+  studySeqFlipped = true;
+}
+async function judgeSeq(correct) {
+  const ref = currentSeqPin();
+  if (ref && !studySeqJudged.has(studySeqPos)) {
+    ref.pin.stats = ref.pin.stats || { correct: 0, wrong: 0 };
+    ref.pin.stats[correct ? 'correct' : 'wrong']++;
+    studySeqJudged.add(studySeqPos);
+    await dbPut('decks', studyDeck);
+  }
+  studySeqPos++;
+  renderSeqCard();
+}
+function nextSeqManual() { if (!studySeqFlipped) { studySeqPos++; renderSeqCard(); } else judgeSeq(true); }
+function prevSeq() { studySeqPos = Math.max(0, studySeqPos-1); renderSeqCard(); }
+
+/* ----- Modo: mapa completo ----- */
+async function startMapMode() {
+  studyMapRevealed = false;
+  document.getElementById('study-progress').textContent = `Imagem ${studyImgIdx+1} de ${studyDeck.images.length}`;
+  document.getElementById('study-img-nav-map').style.display = studyDeck.images.length>1 ? 'flex' : 'none';
+  const img = studyDeck.images[studyImgIdx];
+  document.getElementById('study-img').src = await getImageUrl(img.id);
+  document.getElementById('study-reveal-box').style.display = 'none';
+  document.getElementById('btn-reveal-map').style.display = 'block';
+  renderMapPins(img, false);
+}
+function renderMapPins(img, revealed) {
+  const layer = document.getElementById('study-pins-layer');
+  layer.innerHTML = '';
+  img.pins.forEach((p, idx) => {
+    const wrap = document.createElement('div');
+    wrap.style.position='absolute'; wrap.style.left=p.x+'%'; wrap.style.top=p.y+'%';
+    wrap.style.transform='translate(-50%,-50%)'; wrap.style.display='flex'; wrap.style.flexDirection='column'; wrap.style.alignItems='center'; wrap.style.gap='4px';
+    const dot = document.createElement('div');
+    dot.style.width='30px'; dot.style.height='30px'; dot.style.borderRadius='50%';
+    dot.style.display='flex'; dot.style.alignItems='center'; dot.style.justifyContent='center';
+    dot.style.fontSize='.78rem'; dot.style.fontWeight='700';
+    dot.style.background = colorHex(p.color); dot.style.color = '#0a0a0f';
+    dot.style.border = '2px solid rgba(255,255,255,.85)'; dot.style.boxShadow='0 2px 8px rgba(0,0,0,.4)';
+    dot.textContent = idx+1;
+    wrap.appendChild(dot);
+    if (revealed) {
+      const lbl = document.createElement('div');
+      lbl.textContent = p.label || '(sem nome)';
+      lbl.style.background='var(--surface)'; lbl.style.border='1px solid var(--border)';
+      lbl.style.borderRadius='8px'; lbl.style.padding='3px 8px'; lbl.style.fontSize='.72rem'; lbl.style.fontWeight='600';
+      lbl.style.whiteSpace='nowrap'; lbl.style.opacity='0'; lbl.style.animation = `fadeInUp .4s ease forwards`;
+      lbl.style.animationDelay = (idx*0.06)+'s';
+      wrap.appendChild(lbl);
+    }
+    layer.appendChild(wrap);
+  });
+}
+function revealMap() {
+  studyMapRevealed = true;
+  const img = studyDeck.images[studyImgIdx];
+  renderMapPins(img, true);
+  document.getElementById('btn-reveal-map').style.display = 'none';
+}
+function navStudyImage(dir) {
+  studyImgIdx = Math.max(0, Math.min(studyDeck.images.length-1, studyImgIdx+dir));
+  studyRevealedTap = new Set();
+  if (studyMode === 'map') startMapMode(); else startTapMode();
+}
+
+/* ----- Modo: toque pra revelar ----- */
+async function startTapMode() {
+  studyRevealedTap = new Set();
+  document.getElementById('study-progress').textContent = `Imagem ${studyImgIdx+1} de ${studyDeck.images.length}`;
+  document.getElementById('study-img-nav-tap').style.display = studyDeck.images.length>1 ? 'flex' : 'none';
+  const img = studyDeck.images[studyImgIdx];
+  document.getElementById('study-img').src = await getImageUrl(img.id);
+  document.getElementById('study-reveal-box').style.display = 'none';
+  renderTapPins(img);
+}
+function renderTapPins(img) {
+  const layer = document.getElementById('study-pins-layer');
+  layer.innerHTML = '';
+  img.pins.forEach((p, idx) => {
+    const revealed = studyRevealedTap.has(p.id);
+    const wrap = document.createElement('div');
+    wrap.style.position='absolute'; wrap.style.left=p.x+'%'; wrap.style.top=p.y+'%';
+    wrap.style.transform='translate(-50%,-50%)'; wrap.style.display='flex'; wrap.style.flexDirection='column'; wrap.style.alignItems='center'; wrap.style.gap='4px'; wrap.style.cursor='pointer';
+    const dot = document.createElement('div');
+    dot.style.width='30px'; dot.style.height='30px'; dot.style.borderRadius='50%';
+    dot.style.display='flex'; dot.style.alignItems='center'; dot.style.justifyContent='center';
+    dot.style.fontSize='.78rem'; dot.style.fontWeight='700';
+    dot.style.background = revealed ? colorHex(p.color) : 'rgba(255,255,255,.18)';
+    dot.style.color = revealed ? '#0a0a0f' : 'rgba(255,255,255,.5)';
+    dot.style.border = revealed ? '2px solid rgba(255,255,255,.85)' : '2px solid rgba(255,255,255,.25)';
+    dot.style.boxShadow= revealed ? '0 2px 8px rgba(0,0,0,.4)' : 'none';
+    dot.textContent = idx+1;
+    wrap.onclick = () => {
+      if (!studyRevealedTap.has(p.id)) {
+        studyRevealedTap.add(p.id);
+        p.stats = p.stats || { correct:0, wrong:0 };
+        renderTapPins(img);
+        openTapJudge(p);
+      }
+    };
+    wrap.appendChild(dot);
+    if (revealed) {
+      const lbl = document.createElement('div');
+      lbl.textContent = p.label || '(sem nome)';
+      lbl.style.background='var(--surface)'; lbl.style.border='1px solid var(--border)';
+      lbl.style.borderRadius='8px'; lbl.style.padding='3px 8px'; lbl.style.fontSize='.72rem'; lbl.style.fontWeight='600';
+      lbl.style.whiteSpace='nowrap'; lbl.style.opacity='0'; lbl.style.animation='fadeInUp .35s ease forwards';
+      wrap.appendChild(lbl);
+    }
+    layer.appendChild(wrap);
+  });
+}
+function openTapJudge(pin) {
+  document.getElementById('study-reveal-label').textContent = pin.label || '(sem nome)';
+  document.getElementById('study-reveal-box').style.display = 'block';
+  const box = document.getElementById('study-reveal-box');
+  let row = document.getElementById('tap-judge-row');
+  if (!row) {
+    row = document.createElement('div');
+    row.id = 'tap-judge-row';
+    row.className = 'btn-row';
+    row.style.marginTop = '12px';
+    box.appendChild(row);
+  }
+  row.innerHTML = `<button class="btn-danger" onclick="judgeTap('${pin.id}',false)">😕 Não lembrei</button><button class="btn-primary" onclick="judgeTap('${pin.id}',true)">✅ Lembrei</button>`;
+}
+async function judgeTap(pinId, correct) {
+  const img = studyDeck.images[studyImgIdx];
+  const pin = img.pins.find(p=>p.id===pinId);
+  if (!studyTapJudged.has(pinId)) {
+    pin.stats = pin.stats || { correct: 0, wrong: 0 };
+    pin.stats[correct?'correct':'wrong']++;
+    studyTapJudged.add(pinId);
+    await dbPut('decks', studyDeck);
+  }
+  document.getElementById('study-reveal-box').style.display = 'none';
+}
+
+/* ----- Fim de sessão + ranking de pontos fracos ----- */
+function showStudyDone() {
+  document.getElementById('study-controls-seq').style.display = 'none';
+  document.getElementById('study-reveal-box').style.display = 'none';
+  document.getElementById('study-done').style.display = 'block';
+  document.getElementById('study-scroll').style.display = 'none';
+  document.getElementById('study-done-sub').textContent = `Você revisou ${studySeqOrder.length} ponto(s) em "${studyDeck.title}".`;
+  renderWeakPoints();
+}
+function renderWeakPoints() {
+  const all = [];
+  studyDeck.images.forEach(img => img.pins.forEach(p => {
+    const s = p.stats || {correct:0,wrong:0};
+    const total = s.correct + s.wrong;
+    if (total === 0) return;
+    all.push({ label: p.label||'(sem nome)', score: s.wrong/(total+1), wrong: s.wrong, correct: s.correct });
+  }));
+  all.sort((a,b)=>b.score-a.score);
+  const top = all.slice(0,5);
+  const list = document.getElementById('weak-points-list');
+  list.innerHTML = '';
+  if (!top.length) { list.innerHTML = '<div style="color:var(--muted);font-size:.82rem;">Ainda sem dados suficientes.</div>'; return; }
+  top.forEach(p => {
+    const row = document.createElement('div');
+    row.style.display='flex'; row.style.justifyContent='space-between'; row.style.padding='10px 0'; row.style.borderBottom='1px solid var(--border)'; row.style.fontSize='.85rem';
+    row.innerHTML = `<span>${escapeHtml(p.label)}</span><span style="color:var(--rose);font-weight:600;">${p.wrong} erro(s)</span>`;
+    list.appendChild(row);
+  });
+}
+
+/* ═══════════════════════ BACKUP (export/import .zip) ═══════════════════════ */
+function openBackupModal() { openModal('modal-backup'); refreshLastExportInfo(); }
+async function refreshLastExportInfo() {
+  const meta = await dbGet('meta', 'lastExport');
+  const el = document.getElementById('last-export-info');
+  if (!el) return;
+  el.textContent = meta ? `Último backup: ${new Date(meta.date).toLocaleString('pt-BR')}` : 'Você ainda não fez backup.';
+}
+
+async function exportBackup() {
+  toast('Gerando backup…');
+  const zip = new JSZip();
+  const manifest = { folders, decks: decks.map(d => ({ ...d, images: d.images.map(i => ({ id: i.id, pins: i.pins })) })), exportedAt: Date.now() };
+  zip.file('manifest.json', JSON.stringify(manifest));
+  const imgFolder = zip.folder('images');
+  const allBlobs = await dbGetAll('blobs');
+  allBlobs.forEach(rec => imgFolder.file(rec.id + '.jpg', rec.blob));
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const stamp = new Date().toISOString().slice(0,10);
+  a.download = `picmind-backup-${stamp}.zip`;
+  document.body.appendChild(a); a.click(); a.remove();
+  await dbPut('meta', { id: 'lastExport', date: Date.now() });
+  refreshLastExportInfo();
+  toast('Backup exportado!');
+}
+
+async function handleImportBackup(e) {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  confirmAction('Importar backup', 'Isso vai SUBSTITUIR todos os diagramas e pastas atuais. Continuar?', async () => {
+    closeModal('modal-confirm');
+    try {
+      toast('Importando…');
+      const zip = await JSZip.loadAsync(file);
+      const manifestText = await zip.file('manifest.json').async('string');
+      const manifest = JSON.parse(manifestText);
+      await dbClearAll();
+      blobUrlCache = {};
+      const imgFiles = zip.folder('images').file(/.*/);
+      for (const f of imgFiles) {
+        const blob = await f.async('blob');
+        const id = f.name.split('/').pop().replace(/\.jpg$/, '');
+        await dbPut('blobs', { id, blob });
+      }
+      for (const f of manifest.folders) await dbPut('folders', f);
+      for (const d of manifest.decks) await dbPut('decks', d);
+      folders = manifest.folders;
+      decks = manifest.decks;
+      closeModal('modal-backup');
+      goHome();
+      toast('Backup importado com sucesso!');
+    } catch (err) {
+      console.error(err);
+      toast('Arquivo inválido ou corrompido.');
+    }
+  });
+}
+
+/* ═══════════════════════ PWA — Ícone + Manifest + Service Worker ═══════════════════════ */
+(function initPWA() {
+  const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+    <rect width="512" height="512" rx="100" fill="#0a0a0f"/>
+    <text x="256" y="340" font-size="280" text-anchor="middle">🖼️</text>
+  </svg>`;
+  const iconBlob = new Blob([iconSvg], { type: 'image/svg+xml' });
+  const iconUrl = URL.createObjectURL(iconBlob);
+  document.getElementById('appleTouchIcon').href = iconUrl;
+
+  const manifest = {
+    name: 'PicMind', short_name: 'PicMind',
+    description: 'Flashcards de imagem com pinos ocultos',
+    start_url: './', scope: './', display: 'standalone', orientation: 'any',
+    background_color: '#0a0a0f', theme_color: '#0a0a0f', lang: 'pt-BR',
+    icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
+  };
+  const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+  document.getElementById('pwaManifest').href = URL.createObjectURL(manifestBlob);
+
+  const swCode = `
+const CACHE = 'picmind-v1';
+self.addEventListener('install', e => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(cache => self.clients.matchAll().then(clients => {
+    if (clients.length>0) return fetch(clients[0].url).then(res => { if (res&&res.status===200) return cache.put(clients[0].url,res); }).catch(()=>{});
+  })));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const url = e.request.url;
+  if (e.request.method!=='GET'||url.startsWith('chrome-extension')||url.startsWith('blob:')) return;
+  if (url.includes('fonts.googleapis.com')||url.includes('fonts.gstatic.com')||url.includes('cdnjs.cloudflare.com')) {
+    e.respondWith(fetch(e.request).then(res=>{caches.open(CACHE).then(c=>c.put(e.request,res.clone()));return res;}).catch(()=>caches.match(e.request)));
+    return;
+  }
+  if (e.request.mode==='navigate') {
+    e.respondWith(caches.match(e.request).then(cached=>{
+      const fp=fetch(e.request).then(res=>{if(res&&res.status===200)caches.open(CACHE).then(c=>c.put(e.request,res.clone()));return res;}).catch(()=>cached);
+      return cached||fp;
+    }));
+    return;
+  }
+  e.respondWith(caches.match(e.request).then(cached=>cached||fetch(e.request).then(res=>{if(res&&res.status===200&&res.type!=='opaque')caches.open(CACHE).then(c=>c.put(e.request,res.clone()));return res;}).catch(()=>new Response('Offline',{status:503}))));
+});`;
+  if ('serviceWorker' in navigator) {
+    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+    navigator.serviceWorker.register(URL.createObjectURL(swBlob), { scope: './' }).catch(()=>{});
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    window._pwaPrompt = e;
+    if (document.getElementById('pwaBanner')) return;
+    const b = document.createElement('div');
+    b.className = 'pwa-banner'; b.id = 'pwaBanner';
+    b.innerHTML = `<div style="flex:1;font-size:.82rem;">Instalar o PicMind na tela inicial?</div>
+      <button class="btn-secondary" style="padding:8px 12px;font-size:.78rem;" onclick="document.getElementById('pwaBanner').remove()">Agora não</button>
+      <button class="btn-primary" style="padding:8px 12px;font-size:.78rem;" onclick="window._pwaPrompt.prompt();document.getElementById('pwaBanner').remove()">Instalar</button>`;
+    document.body.appendChild(b);
+  });
+})();
+
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+/* keyframes injetados via JS (evita poluir o head) */
+const styleExtra = document.createElement('style');
+styleExtra.textContent = `
+@keyframes pinPulse { 0%,100% { box-shadow: 0 0 0 6px rgba(78,205,196,.25), 0 2px 8px rgba(0,0,0,.4); } 50% { box-shadow: 0 0 0 10px rgba(78,205,196,.12), 0 2px 8px rgba(0,0,0,.4); } }
+@keyframes fadeInUp { from { opacity:0; transform: translateY(6px); } to { opacity:1; transform: translateY(0); } }
+`;
+document.head.appendChild(styleExtra);
+
+initApp();
+</script>
+</body>
+</html>
